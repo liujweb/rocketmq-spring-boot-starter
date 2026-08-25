@@ -1,19 +1,24 @@
 package com.maihaoche.starter.mq.config;
 
+import com.maihaoche.starter.mq.MQException;
 import com.maihaoche.starter.mq.annotation.MQProducer;
 import com.maihaoche.starter.mq.base.AbstractMQProducer;
+import com.maihaoche.starter.mq.base.MessageBuilder;
 import org.apache.rocketmq.client.producer.DefaultMQProducer;
-import org.junit.After;
-import org.junit.Test;
-import org.springframework.boot.test.util.EnvironmentTestUtils;
+import org.apache.rocketmq.common.message.Message;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.util.TestPropertyValues;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.stereotype.Component;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
-public class MQProducerAutoConfigurationTest {
+class MQProducerAutoConfigurationTest {
 
     private AnnotationConfigApplicationContext context;
 
@@ -33,7 +38,7 @@ public class MQProducerAutoConfigurationTest {
 
     private void prepareApplicationContextMissingProducerGroupConfigure() {
         this.context = new AnnotationConfigApplicationContext();
-        EnvironmentTestUtils.addEnvironment(this.context, "spring.rocketmq.name-server-address:127.0.0.1:9876");
+        TestPropertyValues.of("spring.rocketmq.name-server-address=127.0.0.1:9876").applyTo(this.context);
         this.context.register(TestProducer.class);
         MQProducerAutoConfiguration.setProducer(null);
         this.context.register(MQProducerAutoConfiguration.class);
@@ -42,8 +47,10 @@ public class MQProducerAutoConfigurationTest {
 
     private void prepareApplicationContextWithoutParent() {
         this.context = new AnnotationConfigApplicationContext();
-        EnvironmentTestUtils.addEnvironment(this.context, "spring.rocketmq.name-server-address:127.0.0.1:9876");
-        EnvironmentTestUtils.addEnvironment(this.context, "rocketmq.producer-group:test-producer-group");
+        TestPropertyValues.of(
+                "spring.rocketmq.name-server-address=127.0.0.1:9876",
+                "rocketmq.producer-group=test-producer-group"
+        ).applyTo(this.context);
         this.context.register(TestProducerNoParent.class);
         this.context.register(MQProducerAutoConfiguration.class);
         this.context.refresh();
@@ -51,42 +58,46 @@ public class MQProducerAutoConfigurationTest {
 
     private void prepareApplicationContext() {
         this.context = new AnnotationConfigApplicationContext();
-        EnvironmentTestUtils.addEnvironment(this.context, "spring.rocketmq.name-server-address:127.0.0.1:9876");
-        EnvironmentTestUtils.addEnvironment(this.context, "spring.rocketmq.producer-group:test-producer-group");
+        TestPropertyValues.of(
+                "spring.rocketmq.name-server-address=127.0.0.1:9876",
+                "spring.rocketmq.producer-group=test-producer-group"
+        ).applyTo(this.context);
         this.context.register(TestProducer.class);
         this.context.register(MQBaseAutoConfiguration.class, MQProducerAutoConfiguration.class);
         this.context.refresh();
     }
 
-    @After
-    public void close() {
-        this.context.close();
+    @AfterEach
+    void close() {
+        if (this.context != null) {
+            this.context.close();
+        }
     }
 
 
     @Test
-    public void testEmpty() {
+    void testEmpty() {
         prepareApplicationContextEmpty();
         assertNull(context.getBean(DefaultMQProducer.class));
     }
 
-    @Test(expected = RuntimeException.class)
-    public void testMissingConfigure() {
-        prepareApplicationContextMissingConfigure();
-    }
-
-    @Test(expected = RuntimeException.class)
-    public void testMissingPGConfigure() {
-        prepareApplicationContextMissingProducerGroupConfigure();
-    }
-
-    @Test(expected = RuntimeException.class)
-    public void testMissingParent() {
-        prepareApplicationContextWithoutParent();
+    @Test
+    void testMissingConfigure() {
+        assertThrows(RuntimeException.class, this::prepareApplicationContextMissingConfigure);
     }
 
     @Test
-    public void testProducerConfiguration() throws Exception {
+    void testMissingPGConfigure() {
+        assertThrows(RuntimeException.class, this::prepareApplicationContextMissingProducerGroupConfigure);
+    }
+
+    @Test
+    void testMissingParent() {
+        assertThrows(RuntimeException.class, this::prepareApplicationContextWithoutParent);
+    }
+
+    @Test
+    void testProducerConfiguration() throws Exception {
         prepareApplicationContext();
         DefaultMQProducer dp = context.getBean(DefaultMQProducer.class);
         assertNotNull(dp);
@@ -99,11 +110,30 @@ public class MQProducerAutoConfigurationTest {
     @Component
     @MQProducer
     static class TestProducer extends AbstractMQProducer {
+
+        @Override
+        public void syncSend(Message message) throws MQException {
+            super.syncSend(message);
+        }
+
+        @Override
+        public void syncSendOrderly(Message message, String hashKey) throws MQException {
+            super.syncSendOrderly(message, hashKey);
+        }
+    }
+
+    public static void main(String[] args) {
+        Message build = MessageBuilder.of(new String()).topic("some-msg-topic").build();
+
     }
 
     @Component
     @MQProducer
     static class TestProducerNoParent{
+
+
+
+
     }
 
 

@@ -3,24 +3,25 @@ package com.maihaoche.starter.mq.config;
 import com.maihaoche.starter.mq.annotation.MQConsumer;
 import com.maihaoche.starter.mq.base.AbstractMQPushConsumer;
 import com.maihaoche.starter.mq.base.MessageExtConst;
-import org.junit.After;
-import org.junit.Test;
-import org.springframework.boot.test.util.EnvironmentTestUtils;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.util.TestPropertyValues;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.stereotype.Component;
 
 import java.util.Map;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
-public class MQConsumerAutoConfigurationTest {
+class MQConsumerAutoConfigurationTest {
 
     private AnnotationConfigApplicationContext context;
 
     private void prepareApplicationContext() {
         this.context = new AnnotationConfigApplicationContext();
-        EnvironmentTestUtils.addEnvironment(this.context, "spring.rocketmq.name-server-address:127.0.0.1:9876");
+        TestPropertyValues.of("spring.rocketmq.name-server-address=127.0.0.1:9876").applyTo(this.context);
         this.context.register(TestConsumer.class);
         this.context.register(MQConsumerAutoConfiguration.class);
         this.context.refresh();
@@ -28,7 +29,7 @@ public class MQConsumerAutoConfigurationTest {
 
     private void prepareApplicationContextCMOrderly() {
         this.context = new AnnotationConfigApplicationContext();
-        EnvironmentTestUtils.addEnvironment(this.context, "spring.rocketmq.name-server-address:127.0.0.1:9876");
+        TestPropertyValues.of("spring.rocketmq.name-server-address=127.0.0.1:9876").applyTo(this.context);
         this.context.register(TestConsumerOrderly.class);
         this.context.register(MQConsumerAutoConfiguration.class);
         this.context.refresh();
@@ -36,7 +37,7 @@ public class MQConsumerAutoConfigurationTest {
 
     private void prepareApplicationContextCMError() {
         this.context = new AnnotationConfigApplicationContext();
-        EnvironmentTestUtils.addEnvironment(this.context, "spring.rocketmq.name-server-address:127.0.0.1:9876");
+        TestPropertyValues.of("spring.rocketmq.name-server-address=127.0.0.1:9876").applyTo(this.context);
         this.context.register(TestConsumerErrorCM.class);
         this.context.register(MQConsumerAutoConfiguration.class);
         this.context.refresh();
@@ -51,19 +52,21 @@ public class MQConsumerAutoConfigurationTest {
 
     private void prepareApplicationContextMissingParent() {
         this.context = new AnnotationConfigApplicationContext();
-        EnvironmentTestUtils.addEnvironment(this.context, "spring.rocketmq.name-server-address:127.0.0.1:9876");
+        TestPropertyValues.of("spring.rocketmq.name-server-address=127.0.0.1:9876").applyTo(this.context);
         this.context.register(TestConsumerMissingParent.class);
         this.context.register(MQConsumerAutoConfiguration.class);
         this.context.refresh();
     }
 
-    @After
-    public void close() {
-        this.context.close();
+    @AfterEach
+    void close() {
+        if (this.context != null) {
+            this.context.close();
+        }
     }
 
     @Test
-    public void testConsumerConfiguration() throws Exception {
+    void testConsumerConfiguration() throws Exception {
         prepareApplicationContext();
         TestConsumer testConsumer = context.getBean(TestConsumer.class);
         assertNotNull(testConsumer.getConsumer());
@@ -71,18 +74,18 @@ public class MQConsumerAutoConfigurationTest {
         assertEquals(testConsumer.getConsumer().getNamesrvAddr(), "127.0.0.1:9876");
     }
 
-    @Test(expected = RuntimeException.class)
-    public void testConsumerMissingNS() {
-        prepareApplicationContextMissingNS();
-    }
-
-    @Test(expected = RuntimeException.class)
-    public void testConsumerMissingParent() {
-        prepareApplicationContextMissingParent();
+    @Test
+    void testConsumerMissingNS() {
+        assertThrows(RuntimeException.class, this::prepareApplicationContextMissingNS);
     }
 
     @Test
-    public void testConsumerModeOrderly() {
+    void testConsumerMissingParent() {
+        assertThrows(RuntimeException.class, this::prepareApplicationContextMissingParent);
+    }
+
+    @Test
+    void testConsumerModeOrderly() {
         prepareApplicationContextCMOrderly();
         TestConsumerOrderly testConsumer = context.getBean(TestConsumerOrderly.class);
         assertNotNull(testConsumer.getConsumer());
@@ -90,17 +93,18 @@ public class MQConsumerAutoConfigurationTest {
         assertEquals(testConsumer.getConsumer().getNamesrvAddr(), "127.0.0.1:9876");
     }
 
-    @Test(expected = RuntimeException.class)
-    public void testConsumerModeERROR() {
-        prepareApplicationContextCMError();
+    @Test
+    void testConsumerModeERROR() {
+        assertThrows(RuntimeException.class, this::prepareApplicationContextCMError);
     }
 
     @Component
     @MQConsumer(consumerGroup = "test_consumer_group", topic = "test_topic")
     static class TestConsumer extends AbstractMQPushConsumer<String> {
+
         @Override
         public boolean process(String message, Map<String, Object> extMap) {
-            return true;
+            return false;
         }
     }
 
